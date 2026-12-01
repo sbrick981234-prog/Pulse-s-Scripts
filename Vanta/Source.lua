@@ -1,5 +1,3 @@
-require(game.ReplicatedStorage.kAPILoader.kAPI)()
-
 -----/Services/-----
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
@@ -238,8 +236,8 @@ task.spawn(function()
 		local BodyGyro = Instance.new("BodyGyro")
 		BodyGyro.Name = FlyGyroName
 		BodyGyro.MaxTorque = Vector3.one * math.huge
-		BodyGyro.D = 10
-		BodyGyro.P = 100
+		BodyGyro.D = 100
+		BodyGyro.P = 1000
 		BodyGyro.CFrame = Root.CFrame
 		BodyGyro.Parent = Root
 
@@ -318,7 +316,6 @@ task.spawn(function()
 		FlySpeed = ParseNumber(Text, FlySpeed)
 
 		if not EnterPressed then
-
 			return
 		end
 	end)
@@ -329,7 +326,6 @@ task.spawn(function()
 		WalkSpeed = ParseNumber(Text, WalkSpeed)
 
 		if not EnterPressed then
-
 			return
 		end
 
@@ -345,7 +341,6 @@ task.spawn(function()
 			JumpPower = ParseNumber(Text, JumpPower)
 
 			if not EnterPressed then
-
 				return
 			end
 
@@ -375,7 +370,7 @@ end)
 
 task.spawn(function()
 	local RandomColors : {[Player] : Color3} = {}
-	
+
 	local ESPColor = Color3.fromRGB(255, 255, 255)
 
 	local IsESPEnabled = false
@@ -383,7 +378,7 @@ task.spawn(function()
 	local IsESPRandomColors = false
 	local IsESPIgnoreTeammates = false
 	local IsESPDeathFilter = false
-	
+
 	local function GetRandomColorForPlayer(TargetPlayer : Player?) : Color3
 		if not TargetPlayer then
 
@@ -468,12 +463,12 @@ task.spawn(function()
 		end
 
 		Humanoid:SetAttribute(ESPWatchedAttribute, true)
-		
+
 		Humanoid.HealthChanged:Connect(function()
 			ApplyESP(Humanoid.Parent)
 		end)
 	end
-	
+
 	VisualTab:CreateLabel("Player ESP")
 
 	AddToggle(VisualTab, "Enable Player ESP", false, function(State : boolean)
@@ -509,7 +504,7 @@ task.spawn(function()
 	Players.PlayerRemoving:Connect(function(LeavingPlayer : Player)
 		RandomColors[LeavingPlayer] = nil
 	end)
-	
+
 	for _, Descendant in ipairs(Workspace:GetDescendants()) do
 		if Descendant:IsA("Humanoid") then
 			WatchHumanoid(Descendant)
@@ -530,7 +525,7 @@ task.spawn(function()
 	local PathCounter : number = 0
 	local Enabled : boolean = false
 	local ObjectColor : Color3 = Color3.fromRGB(255, 255, 255)
-	
+
 	local function ClearObjectESP(Target : Instance?)
 		if not Target then
 
@@ -585,7 +580,7 @@ task.spawn(function()
 			UpdateObjectESP(Target)
 		end
 	end
-	
+
 	VisualTab:CreateLabel("Object ESP")
 
 	AddToggle(VisualTab, "Enable Object ESP", false, function(State : boolean)
@@ -595,20 +590,20 @@ task.spawn(function()
 
 	AddTextbox(VisualTab, "Path : ", function(Text : string)
 		Text = Text:gsub("%s+", "")
-		
+
 		local Parts = Text:split(",")
 		local NewPaths = {}
-		
+
 		for _, Part in ipairs(Parts) do
 			local PartNumber = tonumber(Part)
-			
+
 			if not PartNumber then
 				continue
 			end
-			
+
 			table.insert(NewPaths, PartNumber)
 		end
-		
+
 		Paths = NewPaths
 		UpdateAllObjectESP()
 	end)
