@@ -4,13 +4,18 @@ local Players = game:GetService("Players")
 local StarterPlayer = game:GetService("StarterPlayer")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
 
 -----/Variables/-----
 local Player = Players.LocalPlayer
+local CurrentPlaceId = tostring(game.PlaceId)
+local CurrentGameName = game.Name
 
 -----/Assets/-----
 local UILibUrl = "https://raw.githubusercontent.com/sbrick981234-prog/Pulse-s-Scripts/refs/heads/main/Larp%20UI/Source.lua"
 local ScriptListUrl = "https://raw.githubusercontent.com/sbrick981234-prog/Pulse-s-Scripts/refs/heads/main/Vanta/Assets/Scripts.lua"
+local GameScriptsUrl = "https://api.github.com/repos/sbrick981234-prog/Pulse-s-Scripts/contents/Vanta/Assets/Games"
 
 -----/Modules/-----
 local UILib = loadstring(game:HttpGet(UILibUrl))()
@@ -21,6 +26,12 @@ local ESPWatchedAttribute = "LarpESPWatched"
 local ObjectESPTag = "LarpObjectESP"
 local FlyVelocityName = "LarpFlyVelocity"
 local FlyGyroName = "LarpFlyGyro"
+
+local Colors = {
+	Background = Color3.fromRGB(0, 0, 0),
+	Secondary = Color3.fromRGB(10, 10, 10),
+	White = Color3.fromRGB(255, 255, 255),
+}
 
 -----/Functions/-----
 local function AddToggle(Tab : any, Text : string, Default : boolean, Callback : (boolean) -> ()) : any
@@ -128,12 +139,241 @@ local function RunScriptEntry(ScriptEntry : any)
 	end
 end
 
+local function FetchGameScripts() : { [string] : any }
+	print("🟡 | Loading : Fetching game scripts list")
+
+	local Success, Response = pcall(function()
+		return HttpService:GetAsync(GameScriptsUrl)
+	end)
+
+	if not Success then
+		print("🔴 | Error : Failed to fetch game scripts")
+
+		return {}
+	end
+
+	local SuccessDecode, Data = pcall(function()
+		return HttpService:JSONDecode(Response)
+	end)
+
+	if not SuccessDecode or type(Data) ~= "table" then
+		print("🔴 | Error : Failed to decode game scripts")
+
+		return {}
+	end
+
+	local Scripts = {}
+
+	for _, Item in ipairs(Data) do
+		if Item.type == "file" and Item.name:match("^%d+%.lua$") then
+			local PlaceId = Item.name:gsub("%.lua$", "")
+
+			Scripts[PlaceId] = {
+				PlaceId = PlaceId,
+				DownloadUrl = Item.download_url,
+				Name = "Game " .. PlaceId,
+			}
+		end
+	end
+
+	print("🟢 | Successfully : Fetched " .. tostring(#Data) .. " game scripts")
+
+	return Scripts
+end
+
+local function FetchGameName(PlaceId : string) : string
+	if PlaceId == CurrentPlaceId then
+
+		return CurrentGameName
+	end
+
+	local Success, Response = pcall(function()
+		return HttpService:GetAsync("https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. PlaceId)
+	end)
+
+	if Success then
+		local SuccessDecode, Data = pcall(function()
+			return HttpService:JSONDecode(Response)
+		end)
+
+		if SuccessDecode and type(Data) == "table" and Data[1] and Data[1].name then
+
+			return Data[1].name
+		end
+	end
+
+	return "Game " .. PlaceId
+end
+
+local function ExecuteGameScript(PlaceId : string, DownloadUrl : string)
+	print("🟡 | Loading : Executing game script")
+
+	local Success, Source = pcall(function()
+		return game:HttpGet(DownloadUrl)
+	end)
+
+	if not Success or not Source then
+		print("🔴 | Error : Failed to download game script")
+
+		return
+	end
+
+	local Chunk = loadstring(Source)
+
+	if not Chunk then
+		print("🔴 | Error : Failed to compile game script")
+
+		return
+	end
+
+	local SuccessExec, Error = pcall(Chunk)
+
+	if not SuccessExec then
+		print("🔴 | Error : Failed to execute game script : " .. tostring(Error))
+
+		return
+	end
+
+	print("🟢 | Successfully : Game script executed")
+end
+
+local function ShowJoinPrompt(PlaceId : string, GameName : string)
+	local ScreenGui = Instance.new("ScreenGui")
+	ScreenGui.Name = "JoinPrompt"
+	ScreenGui.ResetOnSpawn = false
+	ScreenGui.Parent = Player:WaitForChild("PlayerGui")
+
+	local MainFrame = Instance.new("CanvasGroup")
+	MainFrame.Name = "MainFrame"
+	MainFrame.Size = UDim2.fromOffset(300, 150)
+	MainFrame.Position = UDim2.fromScale(0.5, 0.5)
+	MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	MainFrame.BackgroundColor3 = Colors.Background
+	MainFrame.BackgroundTransparency = 0.1
+	MainFrame.GroupTransparency = 0.1
+	MainFrame.Parent = ScreenGui
+
+	local UICorner = Instance.new("UICorner")
+	UICorner.CornerRadius = UDim.new(0, 10)
+	UICorner.Parent = MainFrame
+
+	local UIStroke = Instance.new("UIStroke")
+	UIStroke.Color = Colors.White
+	UIStroke.Transparency = 0.8
+	UIStroke.Parent = MainFrame
+
+	local Title = Instance.new("TextLabel")
+	Title.Name = "Title"
+	Title.Size = UDim2.new(1, 0, 0, 40)
+	Title.Position = UDim2.fromOffset(0, 10)
+	Title.BackgroundTransparency = 1
+	Title.Font = Enum.Font.Code
+	Title.Text = "Join Game?"
+	Title.TextColor3 = Colors.White
+	Title.TextSize = 16
+	Title.Parent = MainFrame
+
+	local Description = Instance.new("TextLabel")
+	Description.Name = "Description"
+	Description.Size = UDim2.new(1, -20, 0, 40)
+	Description.Position = UDim2.fromOffset(10, 50)
+	Description.BackgroundTransparency = 1
+	Description.Font = Enum.Font.Code
+	Description.Text = "Do you want to join " .. GameName .. "?"
+	Description.TextColor3 = Colors.White
+	Description.TextSize = 14
+	Description.TextWrapped = true
+	Description.Parent = MainFrame
+
+	local YesButton = Instance.new("TextButton")
+	YesButton.Name = "YesButton"
+	YesButton.Size = UDim2.fromOffset(120, 30)
+	YesButton.Position = UDim2.fromOffset(20, 100)
+	YesButton.BackgroundColor3 = Colors.Secondary
+	YesButton.BorderSizePixel = 0
+	YesButton.Font = Enum.Font.Code
+	YesButton.Text = "Yes"
+	YesButton.TextColor3 = Colors.White
+	YesButton.TextSize = 14
+	YesButton.Parent = MainFrame
+
+	local NoButton = Instance.new("TextButton")
+	NoButton.Name = "NoButton"
+	NoButton.Size = UDim2.fromOffset(120, 30)
+	NoButton.Position = UDim2.fromOffset(160, 100)
+	NoButton.BackgroundColor3 = Colors.Secondary
+	NoButton.BorderSizePixel = 0
+	NoButton.Font = Enum.Font.Code
+	NoButton.Text = "No"
+	NoButton.TextColor3 = Colors.White
+	NoButton.TextSize = 14
+	NoButton.Parent = MainFrame
+
+	YesButton.MouseButton1Click:Connect(function()
+		ScreenGui:Destroy()
+
+		local Success, Error = pcall(function()
+			TeleportService:Teleport(tonumber(PlaceId))
+		end)
+
+		if not Success then
+			print("🔴 | Error : Failed to teleport : " .. tostring(Error))
+		end
+	end)
+
+	NoButton.MouseButton1Click:Connect(function()
+		ScreenGui:Destroy()
+	end)
+end
+
 -----/Main/-----
 local Window = UILib:CreateWindow("Vanta")
 
 local CharacterTab = Window:CreateTab("Character")
 local VisualTab = Window:CreateTab("Visual")
 local ScriptHubTab = Window:CreateTab("Script Hub")
+local GamesTab = Window:CreateTab("Games")
+
+task.spawn(function()
+	local GameScripts = FetchGameScripts()
+	local HasCurrentGameScript = GameScripts[CurrentPlaceId] ~= nil
+
+	GamesTab:CreateLabel("Available Game Scripts")
+
+	if HasCurrentGameScript then
+		GamesTab:CreateLabel("Script available for current game!")
+
+		AddButton(GamesTab, "Execute " .. CurrentGameName .. " Script", function()
+			local ScriptData = GameScripts[CurrentPlaceId]
+
+			if ScriptData then
+				ExecuteGameScript(ScriptData.PlaceId, ScriptData.DownloadUrl)
+			end
+		end)
+	else
+		GamesTab:CreateLabel("No script available for current game")
+	end
+
+	GamesTab:CreateLabel("All Games")
+
+	for PlaceId, ScriptData in pairs(GameScripts) do
+		if PlaceId == CurrentPlaceId then
+			continue
+		end
+
+		local GameName = FetchGameName(PlaceId)
+
+		ScriptData.Name = GameName
+
+		AddButton(GamesTab, GameName, function()
+			ShowJoinPrompt(PlaceId, GameName)
+		end)
+	end
+
+	if HasCurrentGameScript then
+		print("🟢 | Successfully : Game script available for " .. CurrentGameName)
+	end
+end)
 
 task.spawn(function()
 	local NoclipConnection
@@ -316,6 +556,7 @@ task.spawn(function()
 		FlySpeed = ParseNumber(Text, FlySpeed)
 
 		if not EnterPressed then
+
 			return
 		end
 	end)
@@ -326,6 +567,7 @@ task.spawn(function()
 		WalkSpeed = ParseNumber(Text, WalkSpeed)
 
 		if not EnterPressed then
+
 			return
 		end
 
@@ -341,6 +583,7 @@ task.spawn(function()
 			JumpPower = ParseNumber(Text, JumpPower)
 
 			if not EnterPressed then
+
 				return
 			end
 
