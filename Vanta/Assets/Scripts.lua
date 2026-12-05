@@ -35,13 +35,6 @@
 		]]
 	},
 	{
-		Name = "Uh Reanimator [DEV]",
-
-		Source = [[
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/STEVE-916-create/Uhhhhhh/refs/heads/main/source/reanimdev.lua"))()
-		]]
-	},
-	{
 		Name = "Product Faker",
 
 		Source = [[
